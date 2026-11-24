@@ -1,4 +1,4 @@
-"""uo3d/belt.py - a procedural belt for layer Belt2 (0x26): a leather band round the waist with a brass buckle and studs, and a row of
+"""uo3d/belt.py - a procedural belt for layer Belt2 (0x26): a broad leather band under the ribs with a brass buckle and studs, and a row of
 throwing knives in sheaths (handle up, brass chape at the tip). Dark leather + brass (vertex colours), built on the cross-section of the UO body,
 written as .glb with asset.extras.uo3d_rest = true (= already on the body in the rest pose; render: `nelderim.py uo3d --kind belt`).
 
@@ -13,10 +13,11 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-LEATHER = (0.34, 0.20, 0.11)
+LEATHER = (0.42, 0.25, 0.13)
 LEATHER_LIGHT = (0.46, 0.28, 0.15)
 BRASS = (1.0, 0.76, 0.25)
-WOOD = (0.22, 0.13, 0.08)
+WOOD = (0.30, 0.18, 0.10)
+SHEATH = (0.14, 0.08, 0.05)
 
 
 class Soup:
@@ -88,7 +89,7 @@ def waist_profile(body, y, band=0.05, bins=96):
     return zc, th, r
 
 
-def build(body_glb, out_glb, y=1.03, height=0.06, knives=6, thick=0.010, gap=0.006, extras=None):
+def build(body_glb, out_glb, y=1.20, height=0.085, knives=6, thick=0.010, gap=0.006, sheath=0.14, extras=None):
     from uo3d.engine import Body
     from uo3d.fromvd import write_glb
     body = Body(body_glb)
@@ -150,10 +151,10 @@ def build(body_glb, out_glb, y=1.03, height=0.06, knives=6, thick=0.010, gap=0.0
         n, t, u = frame(a, None)
         o = surf(a, thick)
         # sheath strap (dark leather, tapered) with a brass chape at the tip
-        prism(S, o, n, t, u, 0.016, 0.0125, 0.016, y1 - y - 0.20, y1 - y + 0.008, LEATHER)
-        prism(S, o, n, t, u, 0.0125, 0.0095, 0.0185, y1 - y - 0.20, y1 - y - 0.155, BRASS)
+        prism(S, o, n, t, u, 0.016, 0.0125, 0.016, y1 - y - sheath, y1 - y + 0.008, SHEATH)
+        prism(S, o, n, t, u, 0.0125, 0.0095, 0.0185, y1 - y - sheath, y1 - y - sheath + 0.045, BRASS)
         # a strap across the sheath
-        prism(S, o, n, t, u, 0.0175, 0.0175, 0.019, y1 - y - 0.07, y1 - y - 0.052, LEATHER_LIGHT)
+        prism(S, o, n, t, u, 0.0175, 0.0175, 0.019, y1 - y - 0.07, y1 - y - 0.052, LEATHER)
         # handle (wood) with a brass cross guard and a pommel
         prism(S, o, n, t, u, 0.0095, 0.0095, 0.014, y1 - y + 0.008, y1 - y + 0.09, WOOD)
         prism(S, o, n, t, u, 0.0235, 0.0235, 0.017, y1 - y + 0.008, y1 - y + 0.021, BRASS)
@@ -172,10 +173,11 @@ def main(argv=None):
     ap.add_argument("--body", required=True, help="UO_Body_0x190.glb")
     ap.add_argument("--out", required=True, help="output folder (gets belt.glb)")
     ap.add_argument("--knives", type=int, default=6)
-    ap.add_argument("--y", type=float, default=1.03, help="m, height of the middle of the belt (the pelvis joint is at 0.98, the navel ~1.10)")
-    ap.add_argument("--height", type=float, default=0.06, help="m, width of the band")
+    ap.add_argument("--y", type=float, default=1.20, help="m, height of the middle of the band: 1.20 = under the ribs (the pelvis joint is at 0.98, the navel ~1.10, the chest joint 1.21; the lowest ribs ~1.25)")
+    ap.add_argument("--height", type=float, default=0.085, help="m, width of the band (a broad band under the ribs)")
+    ap.add_argument("--sheath", type=float, default=0.14, help="m, how far the sheaths hang below the band")
     a = ap.parse_args(argv)
-    res = build(a.body, os.path.join(a.out, "belt.glb"), y=a.y, height=a.height, knives=a.knives)
+    res = build(a.body, os.path.join(a.out, "belt.glb"), y=a.y, height=a.height, knives=a.knives, sheath=a.sheath)
     print("RESULT_JSON " + json.dumps(res))
     return 0
 
