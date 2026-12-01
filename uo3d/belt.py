@@ -143,7 +143,7 @@ def waist_profile(body, y, band=0.05, bins=96, slope=0.0):
 
 
 def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thick=0.010, gap=0.006, sheath=0.12, pouch=0.13, tilt=18.0,
-          side_bulge=0.02, harness=True, harness_x=-0.07, shoulder_x=-0.175, strap_w=0.044, extras=None):
+          side_bulge=0.03, harness=True, harness_x=-0.07, shoulder_x=-0.175, strap_w=0.044, extras=None):
     from uo3d.engine import Body
     from uo3d.fromvd import write_glb
     body = Body(body_glb)
@@ -176,14 +176,14 @@ def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thi
         S.quad(o0 + up, o1 + up, i1 + up, i0 + up, LEATHER_LIGHT)         # top edge
         S.quad(i0 + dn, i1 + dn, o1 + dn, o0 + dn, LEATHER)               # bottom edge
     hang = height / 2 + 0.03                           # the hanging things start this far below the middle of the band (straps)
-    PA = -1.0                                          # the pouch hangs on the low side of the band (the wearer's right)
-    SA = [0.50, 0.82, 1.14][:max(knives, 0)]            # single sheaths on the high side
+    PA = -0.72                                          # the pouch hangs on the low side of the band (the wearer's right)
+    SA = [0.42, 0.70, 0.98][:max(knives, 0)]            # single sheaths on the high side
     busy = [PA] + SA
     # brass studs
     for k in range(24):
         a = -math.pi + 2 * math.pi * (k + 0.5) / 24
-        if abs(a) < 0.34 or any(abs(a - s) < 0.17 for s in busy):
-            continue
+        if abs(a) < 0.34 or 1.05 < abs(a) < 2.9 or any(abs(a - s) < 0.17 for s in busy):
+            continue            # no brass at the sides: the plain leather runs under the arms
         n, t, u = frame(a, None)
         prism(S, surf(a, thick), n, t, u, 0.0065, 0.0065, 0.004, -0.0065, 0.0065, BRASS)
     # the buckle at the front: a brass frame round a dark window, with a tongue
@@ -269,7 +269,7 @@ def main(argv=None):
     ap.add_argument("--no-harness", action="store_true", help="without the chest strap")
     ap.add_argument("--harness-x", type=float, default=-0.07, help="m, where the strap leaves the band (- = the wearer's right)")
     ap.add_argument("--shoulder-x", type=float, default=-0.175, help="m, where it crosses the shoulder")
-    ap.add_argument("--side-bulge", type=float, default=0.02, help="m, the band is this much wider at the sides (reaches under the arms)")
+    ap.add_argument("--side-bulge", type=float, default=0.03, help="m, the band is this much wider at the sides (reaches under the arms)")
     ap.add_argument("--y", type=float, default=1.20, help="m, height of the middle of the band: 1.20 = under the ribs (the pelvis joint is at 0.98, the navel ~1.10, the chest joint 1.21; the lowest ribs ~1.25)")
     ap.add_argument("--height", type=float, default=0.065, help="m, width of the band under the ribs")
     ap.add_argument("--tilt", type=float, default=18.0, help="deg, the band runs aslant: higher on the wearer's left (+), lower on the right; 0 = level")
