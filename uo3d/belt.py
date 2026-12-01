@@ -143,7 +143,7 @@ def waist_profile(body, y, band=0.05, bins=96, slope=0.0):
 
 
 def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thick=0.010, gap=0.006, sheath=0.10, pouch=0.13, tilt=18.0,
-          side_bulge=0.03, harness=True, harness_x=-0.07, shoulder_x=-0.175, strap_w=0.044, extras=None):
+          side_bulge=0.03, harness=True, harness_x=-0.07, shoulder_x=-0.175, strap_w=0.060, extras=None):
     from uo3d.engine import Body
     from uo3d.fromvd import write_glb
     body = Body(body_glb)
