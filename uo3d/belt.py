@@ -142,8 +142,8 @@ def waist_profile(body, y, band=0.05, bins=96, slope=0.0):
     return zc, th, r
 
 
-def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thick=0.010, gap=0.006, sheath=0.12, pouch=0.13, tilt=18.0,
-          side_bulge=0.03, harness=True, harness_x=-0.07, shoulder_x=-0.175, strap_w=0.044, extras=None):
+def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thick=0.010, gap=0.006, sheath=0.10, pouch=0.13, tilt=18.0,
+          side_bulge=0.03, harness=True, harness_x=-0.07, shoulder_x=-0.175, strap_w=0.060, extras=None):
     from uo3d.engine import Body
     from uo3d.fromvd import write_glb
     body = Body(body_glb)
@@ -177,7 +177,7 @@ def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thi
         S.quad(i0 + dn, i1 + dn, o1 + dn, o0 + dn, LEATHER)               # bottom edge
     hang = height / 2 + 0.03                           # the hanging things start this far below the middle of the band (straps)
     PA = -0.72                                          # the pouch hangs on the low side of the band (the wearer's right)
-    SA = [0.42, 0.70, 0.98][:max(knives, 0)]            # single sheaths on the high side
+    SA = [0.30, 0.52, 0.74][:max(knives, 0)]            # single sheaths on the high side
     busy = [PA] + SA
     # brass studs
     for k in range(24):
@@ -211,13 +211,13 @@ def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thi
     # single hanging sheaths (a strap from the band, then the sheath dangling in front of the hip)
     for a in SA:
         n, t, u = frame(a, None)
-        o = surf(a, thick) + n * 0.03
+        o = surf(a, thick) + n * 0.012
         prism(S, surf(a, thick), n, t, u, 0.0075, 0.0075, 0.031, -height / 2 - 0.035, -height / 2 + 0.004, LEATHER)      # strap
         knife(o, n, t, u, 0.0, -height / 2 - 0.028, sheath)
     # the pouch (saszetka) with knife handles sticking out of its top, hung from the band on two straps
     n, t, u = frame(PA, None)
     base = surf(PA, thick)
-    o = base + n * 0.04
+    o = base + n * 0.022
     top = -height / 2 - 0.03
     for sx in (-0.03, 0.03):
         prism(S, base + t * sx, n, t, u, 0.0065, 0.0065, 0.044, top - 0.002, -height / 2 + 0.004, LEATHER)
@@ -273,7 +273,7 @@ def main(argv=None):
     ap.add_argument("--y", type=float, default=1.20, help="m, height of the middle of the band: 1.20 = under the ribs (the pelvis joint is at 0.98, the navel ~1.10, the chest joint 1.21; the lowest ribs ~1.25)")
     ap.add_argument("--height", type=float, default=0.065, help="m, width of the band under the ribs")
     ap.add_argument("--tilt", type=float, default=18.0, help="deg, the band runs aslant: higher on the wearer's left (+), lower on the right; 0 = level")
-    ap.add_argument("--sheath", type=float, default=0.12, help="m, length of the hanging sheaths")
+    ap.add_argument("--sheath", type=float, default=0.10, help="m, length of the hanging sheaths")
     a = ap.parse_args(argv)
     res = build(a.body, os.path.join(a.out, "belt.glb"), y=a.y, height=a.height, knives=a.knives, pouch_knives=a.pouch_knives, sheath=a.sheath, pouch=a.pouch, tilt=a.tilt, side_bulge=a.side_bulge, harness=not a.no_harness, harness_x=a.harness_x, shoulder_x=a.shoulder_x)
     print("RESULT_JSON " + json.dumps(res))
