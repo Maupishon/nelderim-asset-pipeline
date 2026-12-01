@@ -66,6 +66,59 @@ def prism(S, origin, n, t, u, hw_top, hw_bot, depth, y0, y1, col, cap=True):
         S.quad(X[(-1, y0, 0.0)], X[(1, y0, 0.0)], X[(1, y0, depth)], X[(-1, y0, depth)], col)
 
 
+def body_surfaces(g, x_range=(-0.26, 0.26), y_range=(0.9, 1.62)):
+    """front and back depth maps of the body: (gx, gy, Zfront[y, x], Zback[y, x]) (z of the skin, 1 mm cells)"""
+    from uo3d import tattoo as T
+    gx, gy, Zf = T.front_surface(g, 0.001, x_range, y_range)
+
+    class Flipped:
+        pass
+    f = Flipped(); f.pos = g.pos * np.array([1.0, 1.0, -1.0]); f.tri = g.tri[:, ::-1]
+    _, _, Zb = T.front_surface(f, 0.001, x_range, y_range)
+    return gx, gy, Zf, -Zb
+
+
+def strap(S, surf_maps, pts, width, col, lift=0.007, crest=0.022):
+    """a leather ribbon lying on the skin along the (x, y) path pts (front part, then over the shoulder, then the back part).
+    pts = ([(x, y), ...] on the front, [(x, y), ...] on the back, from the shoulder down)"""
+    gx, gy, Zf, Zb = surf_maps
+    cell = gx[1] - gx[0]
+
+    def at(Z, x, y):
+        i = int(np.clip(round((x - gx[0]) / cell), 1, len(gx) - 2)); j = int(np.clip(round((y - gy[0]) / cell), 1, len(gy) - 2))
+        d = 6
+        dzdx = (Z[j, min(i + d, len(gx) - 1)] - Z[j, max(i - d, 0)]) / (2 * d * cell)
+        dzdy = (Z[min(j + d, len(gy) - 1), i] - Z[max(j - d, 0), i]) / (2 * d * cell)
+        return float(Z[j, i]), dzdx, dzdy
+
+    path = []
+    front, back = pts
+    for (x, y) in front:
+        z, a, b = at(Zf, x, y)
+        n = np.array([-a, -b, 1.0]); n /= np.linalg.norm(n)
+        path.append((np.array([x, y, z]) + n * lift, n))
+    xs, ys = front[-1]
+    zf = at(Zf, xs, ys)[0]; xb, yb = back[0]; zb = at(Zb, xb, yb)[0]
+    for k in range(1, 4):                                                    # over the top of the shoulder
+        f = k / 4.0
+        z = zf + (zb - zf) * f
+        y = ys + (yb - ys) * f + crest * math.sin(math.pi * f)
+        path.append((np.array([xs + (xb - xs) * f, y, z]) + np.array([0.0, lift, 0.0]), np.array([0.0, 1.0, 0.0])))
+    for (x, y) in back:
+        z, a, b = at(Zb, x, y)
+        n = np.array([a, b, -1.0]); n /= np.linalg.norm(n)
+        path.append((np.array([x, y, z]) + n * lift, n))
+    for k in range(len(path) - 1):
+        (p0, n0), (p1, n1) = path[k], path[k + 1]
+        d = p1 - p0; d /= max(np.linalg.norm(d), 1e-9)
+        l0 = np.cross(n0, d); l0 /= max(np.linalg.norm(l0), 1e-9)
+        l1 = np.cross(n1, d); l1 /= max(np.linalg.norm(l1), 1e-9)
+        a, b, c, e = p0 - l0 * width / 2, p0 + l0 * width / 2, p1 + l1 * width / 2, p1 - l1 * width / 2
+        S.quad(a, b, c, e, col if k % 2 == 0 else LEATHER_LIGHT)
+        S.quad(a + n0 * 0.0, e, c, b, col if k % 2 == 0 else LEATHER_LIGHT)        # both sides
+    return path
+
+
 def waist_profile(body, y, band=0.05, bins=96, slope=0.0):
     """radius of the torso skin about the point (0, zc) for bins angles at the height y: (zc, r[bins]) (angle 0 = front)"""
     g = body.g
@@ -90,7 +143,7 @@ def waist_profile(body, y, band=0.05, bins=96, slope=0.0):
 
 
 def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thick=0.010, gap=0.006, sheath=0.12, pouch=0.13, tilt=18.0,
-          side_bulge=0.02, extras=None):
+          side_bulge=0.02, harness=True, harness_x=-0.07, shoulder_x=-0.175, strap_w=0.044, extras=None):
     from uo3d.engine import Body
     from uo3d.fromvd import write_glb
     body = Body(body_glb)
@@ -123,7 +176,7 @@ def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thi
         S.quad(o0 + up, o1 + up, i1 + up, i0 + up, LEATHER_LIGHT)         # top edge
         S.quad(i0 + dn, i1 + dn, o1 + dn, o0 + dn, LEATHER)               # bottom edge
     hang = height / 2 + 0.03                           # the hanging things start this far below the middle of the band (straps)
-    PA = -0.85                                          # the pouch hangs on the low side of the band (the wearer's right)
+    PA = -1.0                                          # the pouch hangs on the low side of the band (the wearer's right)
     SA = [0.50, 0.82, 1.14][:max(knives, 0)]            # single sheaths on the high side
     busy = [PA] + SA
     # brass studs
@@ -177,6 +230,26 @@ def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thi
         prism(S, o + n * 0.004 + t * tx, n, t, u, 0.0,0.0,0.0,0.0,0.0,WOOD) if False else None
         prism(S, o + n * 0.003 + t * tx, n, t, u, 0.0085, 0.0085, 0.013, top, top + 0.078, WOOD)
         prism(S, o + n * 0.002 + t * tx, n, t, u, 0.0105, 0.0105, 0.016, top + 0.078, top + 0.09, BRASS)
+    if harness:                                        # a chest strap from the band over the right shoulder (wearer's) and down the back
+        maps = body_surfaces(body.g)
+        yb = lambda x: y + slope * x + height / 2          # the top edge of the band at x
+        top_y = 1.505
+        front = [(harness_x + (shoulder_x - harness_x) * f, yb(harness_x) + (top_y - yb(harness_x)) * f) for f in np.linspace(0.0, 1.0, 14)]
+        back = [(shoulder_x + (harness_x - shoulder_x) * f, top_y + (yb(harness_x) - top_y) * f) for f in np.linspace(0.0, 1.0, 14)]
+        path = strap(S, maps, (front, back), strap_w, LEATHER)
+        # brass fittings: a plate where the strap joins the band (front and back), a slide ring in the middle of the chest strap
+        for (p, nrm) in (path[0], path[-1]):
+            tg = np.cross(nrm, np.array([0.0, 1.0, 0.0])); tg /= max(np.linalg.norm(tg), 1e-9)
+            up = np.cross(tg, nrm)
+            for sx, sy, hw, hh in ((0, 0, 0.022, 0.016),):
+                c = p + nrm * 0.004
+                S.quad(c - tg * hw - up * hh, c + tg * hw - up * hh, c + tg * hw + up * hh, c - tg * hw + up * hh, BRASS)
+        p, nrm = path[7]
+        tg = np.cross(nrm, np.array([0.0, 1.0, 0.0])); tg /= max(np.linalg.norm(tg), 1e-9)
+        up = np.cross(tg, nrm)
+        c = p + nrm * 0.004
+        for hw, hh, col in ((0.021, 0.017, BRASS), (0.012, 0.009, LEATHER)):
+            S.quad(c - tg * hw - up * hh, c + tg * hw - up * hh, c + tg * hw + up * hh, c - tg * hw + up * hh, col); c = c + nrm * 0.001
     P, Nn, C, T = S.arrays()
     ex = {"uo3d_rest": True, "kind": "belt", "name": "belt", "y": y, "height": height, "knives": knives, "pouch_knives": pouch_knives, "tilt": tilt}
     ex.update(extras or {})
@@ -193,13 +266,16 @@ def main(argv=None):
     ap.add_argument("--knives", type=int, default=3, help="single knives in sheaths hanging on the high side")
     ap.add_argument("--pouch-knives", type=int, default=4, help="knife handles sticking out of the pouch (saszetka)")
     ap.add_argument("--pouch", type=float, default=0.13, help="m, height of the pouch")
+    ap.add_argument("--no-harness", action="store_true", help="without the chest strap")
+    ap.add_argument("--harness-x", type=float, default=-0.07, help="m, where the strap leaves the band (- = the wearer's right)")
+    ap.add_argument("--shoulder-x", type=float, default=-0.175, help="m, where it crosses the shoulder")
     ap.add_argument("--side-bulge", type=float, default=0.02, help="m, the band is this much wider at the sides (reaches under the arms)")
     ap.add_argument("--y", type=float, default=1.20, help="m, height of the middle of the band: 1.20 = under the ribs (the pelvis joint is at 0.98, the navel ~1.10, the chest joint 1.21; the lowest ribs ~1.25)")
     ap.add_argument("--height", type=float, default=0.065, help="m, width of the band under the ribs")
     ap.add_argument("--tilt", type=float, default=18.0, help="deg, the band runs aslant: higher on the wearer's left (+), lower on the right; 0 = level")
     ap.add_argument("--sheath", type=float, default=0.12, help="m, length of the hanging sheaths")
     a = ap.parse_args(argv)
-    res = build(a.body, os.path.join(a.out, "belt.glb"), y=a.y, height=a.height, knives=a.knives, pouch_knives=a.pouch_knives, sheath=a.sheath, pouch=a.pouch, tilt=a.tilt, side_bulge=a.side_bulge)
+    res = build(a.body, os.path.join(a.out, "belt.glb"), y=a.y, height=a.height, knives=a.knives, pouch_knives=a.pouch_knives, sheath=a.sheath, pouch=a.pouch, tilt=a.tilt, side_bulge=a.side_bulge, harness=not a.no_harness, harness_x=a.harness_x, shoulder_x=a.shoulder_x)
     print("RESULT_JSON " + json.dumps(res))
     return 0
 
