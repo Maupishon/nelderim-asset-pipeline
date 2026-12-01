@@ -66,11 +66,11 @@ def prism(S, origin, n, t, u, hw_top, hw_bot, depth, y0, y1, col, cap=True):
         S.quad(X[(-1, y0, 0.0)], X[(1, y0, 0.0)], X[(1, y0, depth)], X[(-1, y0, depth)], col)
 
 
-def waist_profile(body, y, band=0.05, bins=96):
+def waist_profile(body, y, band=0.05, bins=96, slope=0.0):
     """radius of the torso skin about the point (0, zc) for bins angles at the height y: (zc, r[bins]) (angle 0 = front)"""
     g = body.g
     tor = np.array([n.split(".")[0].split("-")[0] in ("pelvis", "spine", "chest") for n in body.dom_name])
-    m = tor & (np.abs(g.pos[:, 1] - y) < band)
+    m = tor & (np.abs(g.pos[:, 1] - (y + slope * g.pos[:, 0])) < band)
     P = g.pos[m]
     zc = float((P[:, 2].max() + P[:, 2].min()) / 2)
     ang = np.arctan2(P[:, 0], P[:, 2] - zc)
@@ -89,21 +89,25 @@ def waist_profile(body, y, band=0.05, bins=96):
     return zc, th, r
 
 
-def build(body_glb, out_glb, y=1.20, height=0.085, knives=6, thick=0.010, gap=0.006, sheath=0.14, extras=None):
+def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thick=0.010, gap=0.006, sheath=0.12, pouch=0.13, tilt=18.0,
+          side_bulge=0.02, extras=None):
     from uo3d.engine import Body
     from uo3d.fromvd import write_glb
     body = Body(body_glb)
-    zc, th, r = waist_profile(body, y)
+    slope = math.tan(math.radians(tilt))              # the band lies in the plane y = y0 + slope * x (higher on the wearer's left, +x)
+    zc, th, r = waist_profile(body, y, slope=slope)
     bins = len(th)
 
     def rad(theta):
         a = (theta + math.pi) / (2 * math.pi) * bins - 0.5
         i0 = int(math.floor(a)) % bins; i1 = (i0 + 1) % bins; f = a - math.floor(a)
-        return r[i0] * (1 - f) + r[i1] * f
+        return r[i0] * (1 - f) + r[i1] * f + side_bulge * math.sin(theta) ** 2     # a little wider at the sides: the band runs under the arms
 
     def surf(theta, off=0.0, yy=0.0):
         n, t, u = frame(theta, None)
-        return np.array([0.0, y + yy, zc]) + n * (rad(theta) + gap + off)
+        p = np.array([0.0, y + yy, zc]) + n * (rad(theta) + gap + off)
+        p[1] += slope * p[0]
+        return p
 
     S = Soup()
     y0, y1 = y - height / 2, y + height / 2
@@ -118,49 +122,63 @@ def build(body_glb, out_glb, y=1.20, height=0.085, knives=6, thick=0.010, gap=0.
         S.quad(i1 + dn, i0 + dn, i0 + up, i1 + up, LEATHER)               # inside
         S.quad(o0 + up, o1 + up, i1 + up, i0 + up, LEATHER_LIGHT)         # top edge
         S.quad(i0 + dn, i1 + dn, o1 + dn, o0 + dn, LEATHER)               # bottom edge
+    hang = height / 2 + 0.03                           # the hanging things start this far below the middle of the band (straps)
+    PA = -0.85                                          # the pouch hangs on the low side of the band (the wearer's right)
+    SA = [0.50, 0.82, 1.14][:max(knives, 0)]            # single sheaths on the high side
+    busy = [PA] + SA
     # brass studs
     for k in range(24):
         a = -math.pi + 2 * math.pi * (k + 0.5) / 24
-        if abs(a) < 0.34 or any(abs(a - s * (0.55 + 0.38 * j)) < 0.13 for s in (-1, 1) for j in range(max(knives // 2, 1))):
+        if abs(a) < 0.34 or any(abs(a - s) < 0.17 for s in busy):
             continue
         n, t, u = frame(a, None)
         prism(S, surf(a, thick), n, t, u, 0.0065, 0.0065, 0.004, -0.0065, 0.0065, BRASS)
     # the buckle at the front: a brass frame round a dark window, with a tongue
     n, t, u = frame(0.0, None)
     o = surf(0.0, thick)
-    bw, bh, bar = 0.034, 0.058, 0.0095
+    bw, bh, bar = 0.032, min(0.052, height * 0.9), 0.0095
     prism(S, o, n, t, u, bw, bw, 0.011, -bh / 2, -bh / 2 + bar, BRASS)
     prism(S, o, n, t, u, bw, bw, 0.011, bh / 2 - bar, bh / 2, BRASS)
     prism(S, o + t * (bw - bar / 2), n, t, u, bar / 2, bar / 2, 0.011, -bh / 2, bh / 2, BRASS)
     prism(S, o - t * (bw - bar / 2), n, t, u, bar / 2, bar / 2, 0.011, -bh / 2, bh / 2, BRASS)
     prism(S, o, n, t, u, 0.0045, 0.0045, 0.013, -bh / 2 + bar, bh / 2 - bar, BRASS)           # tongue
-    # the free end of the strap lies beside the buckle with a brass tip and a keeper loop
+    # the free end of the strap lies beside the buckle with a brass tip
     n, t, u = frame(-0.30, None)
     prism(S, surf(-0.30, thick), n, t, u, 0.018, 0.018, 0.005, -height / 2, height / 2, LEATHER_LIGHT)
-    n, t, u = frame(-0.47, None)
-    prism(S, surf(-0.47, thick + 0.004), n, t, u, 0.0085, 0.0085, 0.006, -height / 2 - 0.004, height / 2 + 0.004, BRASS)
-    # the knives: sheaths hang from the band, handles stick up above it
-    half = max(knives // 2, 1)
-    angles = []
-    for j in range(half):
-        a = 0.55 + 0.38 * j
-        angles += [a, -a]
-    if knives % 2:
-        angles = angles[:knives]
-    for a in angles[:knives]:
+
+    def knife(o, n, t, u, tx, y_sheath_top, sheath_len, handle=0.075):
+        """a sheathed knife: tapered sheath ending in a brass chape, wooden handle with a brass guard and pommel above it"""
+        y0s = y_sheath_top - sheath_len
+        prism(S, o + t * tx, n, t, u, 0.0155, 0.0115, 0.016, y0s, y_sheath_top, SHEATH)
+        prism(S, o + t * tx, n, t, u, 0.0125, 0.0095, 0.0185, y0s, y0s + 0.04, BRASS)
+        prism(S, o + t * tx, n, t, u, 0.0095, 0.0095, 0.014, y_sheath_top, y_sheath_top + handle, WOOD)
+        prism(S, o + t * tx, n, t, u, 0.0235, 0.0235, 0.017, y_sheath_top, y_sheath_top + 0.013, BRASS)
+        prism(S, o + t * tx, n, t, u, 0.0115, 0.0115, 0.0165, y_sheath_top + handle, y_sheath_top + handle + 0.013, BRASS)
+
+    # single hanging sheaths (a strap from the band, then the sheath dangling in front of the hip)
+    for a in SA:
         n, t, u = frame(a, None)
-        o = surf(a, thick)
-        # sheath strap (dark leather, tapered) with a brass chape at the tip
-        prism(S, o, n, t, u, 0.016, 0.0125, 0.016, y1 - y - sheath, y1 - y + 0.008, SHEATH)
-        prism(S, o, n, t, u, 0.0125, 0.0095, 0.0185, y1 - y - sheath, y1 - y - sheath + 0.045, BRASS)
-        # a strap across the sheath
-        prism(S, o, n, t, u, 0.0175, 0.0175, 0.019, y1 - y - 0.07, y1 - y - 0.052, LEATHER)
-        # handle (wood) with a brass cross guard and a pommel
-        prism(S, o, n, t, u, 0.0095, 0.0095, 0.014, y1 - y + 0.008, y1 - y + 0.09, WOOD)
-        prism(S, o, n, t, u, 0.0235, 0.0235, 0.017, y1 - y + 0.008, y1 - y + 0.021, BRASS)
-        prism(S, o, n, t, u, 0.0115, 0.0115, 0.0165, y1 - y + 0.09, y1 - y + 0.104, BRASS)
+        o = surf(a, thick) + n * 0.03
+        prism(S, surf(a, thick), n, t, u, 0.0075, 0.0075, 0.031, -height / 2 - 0.035, -height / 2 + 0.004, LEATHER)      # strap
+        knife(o, n, t, u, 0.0, -height / 2 - 0.028, sheath)
+    # the pouch (saszetka) with knife handles sticking out of its top, hung from the band on two straps
+    n, t, u = frame(PA, None)
+    base = surf(PA, thick)
+    o = base + n * 0.04
+    top = -height / 2 - 0.03
+    for sx in (-0.03, 0.03):
+        prism(S, base + t * sx, n, t, u, 0.0065, 0.0065, 0.044, top - 0.002, -height / 2 + 0.004, LEATHER)
+    prism(S, o, n, t, u, 0.055, 0.047, 0.038, top - pouch, top, LEATHER)                          # body
+    prism(S, o + n * 0.001, n, t, u, 0.0575, 0.0575, 0.041, top - pouch * 0.5, top - 0.006, LEATHER_LIGHT)   # flap
+    prism(S, o + n * 0.004, n, t, u, 0.0095, 0.0095, 0.04, top - pouch * 0.5 - 0.004, top - pouch * 0.5 + 0.01, BRASS)   # clasp
+    prism(S, o, n, t, u, 0.055, 0.055, 0.04, top - 0.008, top, BRASS)                               # brass rim of the mouth
+    for j in range(max(pouch_knives, 0)):
+        tx = (j - (pouch_knives - 1) / 2.0) * 0.026
+        prism(S, o + n * 0.004 + t * tx, n, t, u, 0.0,0.0,0.0,0.0,0.0,WOOD) if False else None
+        prism(S, o + n * 0.003 + t * tx, n, t, u, 0.0085, 0.0085, 0.013, top, top + 0.078, WOOD)
+        prism(S, o + n * 0.002 + t * tx, n, t, u, 0.0105, 0.0105, 0.016, top + 0.078, top + 0.09, BRASS)
     P, Nn, C, T = S.arrays()
-    ex = {"uo3d_rest": True, "kind": "belt", "name": "belt", "y": y, "height": height, "knives": knives}
+    ex = {"uo3d_rest": True, "kind": "belt", "name": "belt", "y": y, "height": height, "knives": knives, "pouch_knives": pouch_knives, "tilt": tilt}
     ex.update(extras or {})
     os.makedirs(os.path.dirname(os.path.abspath(out_glb)), exist_ok=True)
     write_glb(out_glb, P, Nn, C, T, ex)
@@ -172,12 +190,16 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--body", required=True, help="UO_Body_0x190.glb")
     ap.add_argument("--out", required=True, help="output folder (gets belt.glb)")
-    ap.add_argument("--knives", type=int, default=6)
+    ap.add_argument("--knives", type=int, default=3, help="single knives in sheaths hanging on the high side")
+    ap.add_argument("--pouch-knives", type=int, default=4, help="knife handles sticking out of the pouch (saszetka)")
+    ap.add_argument("--pouch", type=float, default=0.13, help="m, height of the pouch")
+    ap.add_argument("--side-bulge", type=float, default=0.02, help="m, the band is this much wider at the sides (reaches under the arms)")
     ap.add_argument("--y", type=float, default=1.20, help="m, height of the middle of the band: 1.20 = under the ribs (the pelvis joint is at 0.98, the navel ~1.10, the chest joint 1.21; the lowest ribs ~1.25)")
-    ap.add_argument("--height", type=float, default=0.085, help="m, width of the band (a broad band under the ribs)")
-    ap.add_argument("--sheath", type=float, default=0.14, help="m, how far the sheaths hang below the band")
+    ap.add_argument("--height", type=float, default=0.065, help="m, width of the band under the ribs")
+    ap.add_argument("--tilt", type=float, default=18.0, help="deg, the band runs aslant: higher on the wearer's left (+), lower on the right; 0 = level")
+    ap.add_argument("--sheath", type=float, default=0.12, help="m, length of the hanging sheaths")
     a = ap.parse_args(argv)
-    res = build(a.body, os.path.join(a.out, "belt.glb"), y=a.y, height=a.height, knives=a.knives, sheath=a.sheath)
+    res = build(a.body, os.path.join(a.out, "belt.glb"), y=a.y, height=a.height, knives=a.knives, pouch_knives=a.pouch_knives, sheath=a.sheath, pouch=a.pouch, tilt=a.tilt, side_bulge=a.side_bulge)
     print("RESULT_JSON " + json.dumps(res))
     return 0
 
