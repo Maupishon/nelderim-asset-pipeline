@@ -19,13 +19,14 @@ ANCHOR = (128.5, 192.0)          # measured: the UO anchor is the centre of pixe
 EXTENTS = {"shirt": (0.999, 1.656), "plate": (0.651, 1.643), "arms": (0.929, 1.694), "pants": (0.057, 1.170),
            "legs": (-0.107, 1.138), "boots": (-0.069, 0.563), "gloves": (0.797, 1.245), "helm": (1.504, 1.903),
            "skirt": (0.026, 1.258), "cloak": (0.095, 1.675), "hair": (1.52, 1.89), "beard": (1.52, 1.72),
-           "hat": (1.52, 1.92), "neck": (1.48, 1.64), "robe": (0.026, 1.719)}
+           "hat": (1.52, 1.92), "neck": (1.48, 1.64), "robe": (0.026, 1.719), "belt": (1.16, 1.24)}
 GAP_BY_KIND = {"shirt": 0.015, "pants": 0.015, "boots": 0.015, "gloves": 0.015, "plate": 0.03, "legs": 0.03, "arms": 0.03,
                "helm": 0.03}
 # kind -> (part, allowed joint name patterns). Weight of a joint that is not allowed moves to its nearest allowed ancestor.
 PARTS = {
     "chest": ["pelvis", "spine", "chest", "neck", "clavicle", "upper_arm", "forearm"],
     "torso": ["pelvis", "spine", "chest", "neck"],
+    "waist": ["pelvis", "spine", "chest"],
     "shoulders": ["chest", "upper_arm", "clavicle"],
     "arms": ["upper_arm", "forearm"],
     "gloves": ["forearm", "hand", "finger"],
@@ -41,7 +42,7 @@ PARTS = {
 FOLLOW = {"chest": {"thigh": (0.3, 0.1, 0.4)}}
 FOLLOW_PARENT = {"thigh": "pelvis", "shin": "thigh", "foot": "shin", "hand": "forearm", "forearm": "upper_arm", "upper_arm": "chest"}
 KIND_PART = {"shirt": "chest", "plate": "chest", "arms": "arms", "pants": "legs", "legs": "legs", "boots": "boots", "gloves": "gloves",
-             "helm": "helm", "hair": "hair", "beard": "beard", "hat": "hat", "neck": "neck", "robe": "all", "skirt": "skirt", "cloak": "cloak"}
+             "helm": "helm", "hair": "hair", "beard": "beard", "hat": "hat", "neck": "neck", "robe": "all", "skirt": "skirt", "cloak": "cloak", "belt": "waist"}
 FIT_KINDS = {"shirt", "plate", "arms", "pants", "legs", "boots", "gloves", "helm"}
 RIGID = {"hair", "beard", "hat", "helm"}               # every vertex 100% on the head (UO draws them rigid)
 OCCLUDER_JOINTS = ("head", "upper_arm", "forearm", "hand", "finger", "thigh", "shin", "foot", "toe")
