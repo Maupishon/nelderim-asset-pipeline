@@ -142,8 +142,8 @@ def waist_profile(body, y, band=0.05, bins=96, slope=0.0):
     return zc, th, r
 
 
-def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thick=0.010, gap=0.006, sheath=0.10, pouch=0.13, tilt=18.0,
-          side_bulge=0.03, harness=True, harness_x=-0.07, shoulder_x=-0.175, strap_w=0.060, extras=None):
+def build(body_glb, out_glb, y=1.20, height=0.075, knives=0, pouch_knives=3, thick=0.010, gap=0.006, sheath=0.10, pouch=0.13, tilt=18.0,
+          side_bulge=0.03, harness=True, harness_x=0.07, shoulder_x=0.12, strap_w=0.055, extras=None):
     from uo3d.engine import Body
     from uo3d.fromvd import write_glb
     body = Body(body_glb)
@@ -176,11 +176,11 @@ def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thi
         S.quad(o0 + up, o1 + up, i1 + up, i0 + up, LEATHER_LIGHT)         # top edge
         S.quad(i0 + dn, i1 + dn, o1 + dn, o0 + dn, LEATHER)               # bottom edge
     hang = height / 2 + 0.03                           # the hanging things start this far below the middle of the band (straps)
-    PA = -0.72                                          # the pouch hangs on the low side of the band (the wearer's right)
+    PAS = [-0.72, 0.72]                                 # one pouch on each hip: UO mirrors directions 0-2 from 4-6, so the item must be left-right symmetric
     SA = [0.30, 0.52, 0.74][:max(knives, 0)]            # single sheaths on the high side
-    busy = [PA] + SA
+    busy = PAS + SA
     # brass studs
-    for k in range(24):
+    for k in range(0):
         a = -math.pi + 2 * math.pi * (k + 0.5) / 24
         if abs(a) < 0.34 or 1.05 < abs(a) < 2.9 or any(abs(a - s) < 0.17 for s in busy):
             continue            # no brass at the sides: the plain leather runs under the arms
@@ -196,8 +196,6 @@ def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thi
     prism(S, o - t * (bw - bar / 2), n, t, u, bar / 2, bar / 2, 0.011, -bh / 2, bh / 2, BRASS)
     prism(S, o, n, t, u, 0.0045, 0.0045, 0.013, -bh / 2 + bar, bh / 2 - bar, BRASS)           # tongue
     # the free end of the strap lies beside the buckle with a brass tip
-    n, t, u = frame(-0.30, None)
-    prism(S, surf(-0.30, thick), n, t, u, 0.018, 0.018, 0.005, -height / 2, height / 2, LEATHER_LIGHT)
 
     def knife(o, n, t, u, tx, y_sheath_top, sheath_len, handle=0.075):
         """a sheathed knife: tapered sheath ending in a brass chape, wooden handle with a brass guard and pommel above it"""
@@ -215,27 +213,29 @@ def build(body_glb, out_glb, y=1.20, height=0.065, knives=3, pouch_knives=4, thi
         prism(S, surf(a, thick), n, t, u, 0.0075, 0.0075, 0.031, -height / 2 - 0.035, -height / 2 + 0.004, LEATHER)      # strap
         knife(o, n, t, u, 0.0, -height / 2 - 0.028, sheath)
     # the pouch (saszetka) with knife handles sticking out of its top, hung from the band on two straps
-    n, t, u = frame(PA, None)
-    base = surf(PA, thick)
-    o = base + n * 0.022
-    top = -height / 2 - 0.03
-    for sx in (-0.03, 0.03):
-        prism(S, base + t * sx, n, t, u, 0.0065, 0.0065, 0.044, top - 0.002, -height / 2 + 0.004, LEATHER)
-    prism(S, o, n, t, u, 0.055, 0.047, 0.038, top - pouch, top, LEATHER)                          # body
-    prism(S, o + n * 0.001, n, t, u, 0.0575, 0.0575, 0.041, top - pouch * 0.5, top - 0.006, LEATHER_LIGHT)   # flap
-    prism(S, o + n * 0.004, n, t, u, 0.0095, 0.0095, 0.04, top - pouch * 0.5 - 0.004, top - pouch * 0.5 + 0.01, BRASS)   # clasp
-    prism(S, o, n, t, u, 0.055, 0.055, 0.04, top - 0.008, top, BRASS)                               # brass rim of the mouth
-    for j in range(max(pouch_knives, 0)):
-        tx = (j - (pouch_knives - 1) / 2.0) * 0.026
-        prism(S, o + n * 0.004 + t * tx, n, t, u, 0.0,0.0,0.0,0.0,0.0,WOOD) if False else None
-        prism(S, o + n * 0.003 + t * tx, n, t, u, 0.0085, 0.0085, 0.013, top, top + 0.078, WOOD)
-        prism(S, o + n * 0.002 + t * tx, n, t, u, 0.0105, 0.0105, 0.016, top + 0.078, top + 0.09, BRASS)
-    if harness:                                        # a chest strap from the band over the right shoulder (wearer's) and down the back
-        maps = body_surfaces(body.g)
+    for PA in PAS:
+        n, t, u = frame(PA, None)
+        base = surf(PA, thick)
+        o = base + n * 0.022
+        top = -height / 2 - 0.03
+        for sx in (-0.03, 0.03):
+            prism(S, base + t * sx, n, t, u, 0.0065, 0.0065, 0.044, top - 0.002, -height / 2 + 0.004, LEATHER)
+        prism(S, o, n, t, u, 0.055, 0.047, 0.038, top - pouch, top, LEATHER)                          # body
+        prism(S, o + n * 0.001, n, t, u, 0.0575, 0.0575, 0.041, top - pouch * 0.5, top - 0.006, LEATHER_LIGHT)   # flap
+        prism(S, o + n * 0.004, n, t, u, 0.0095, 0.0095, 0.04, top - pouch * 0.5 - 0.004, top - pouch * 0.5 + 0.01, BRASS)   # clasp
+        prism(S, o, n, t, u, 0.055, 0.055, 0.04, top - 0.008, top, BRASS)                               # brass rim of the mouth
+        for j in range(max(pouch_knives, 0)):
+            tx = (j - (pouch_knives - 1) / 2.0) * 0.026
+            prism(S, o + n * 0.004 + t * tx, n, t, u, 0.0,0.0,0.0,0.0,0.0,WOOD) if False else None
+            prism(S, o + n * 0.003 + t * tx, n, t, u, 0.0085, 0.0085, 0.013, top, top + 0.078, WOOD)
+            prism(S, o + n * 0.002 + t * tx, n, t, u, 0.0105, 0.0105, 0.016, top + 0.078, top + 0.09, BRASS)
+    body_maps = body_surfaces(body.g) if harness else None
+    for sgn in ((-1, 1) if harness else ()):               # two straps (a V on the chest, a V on the back): symmetric, so the mirrored directions look right too
+        maps = body_maps
         yb = lambda x: y + slope * x + height / 2          # the top edge of the band at x
         top_y = 1.505
-        front = [(harness_x + (shoulder_x - harness_x) * f, yb(harness_x) + (top_y - yb(harness_x)) * f) for f in np.linspace(0.0, 1.0, 14)]
-        back = [(shoulder_x + (harness_x - shoulder_x) * f, top_y + (yb(harness_x) - top_y) * f) for f in np.linspace(0.0, 1.0, 14)]
+        front = [(sgn * harness_x + sgn * (shoulder_x - harness_x) * f, yb(sgn * harness_x) + (top_y - yb(sgn * harness_x)) * f) for f in np.linspace(0.0, 1.0, 14)]
+        back = [(sgn * shoulder_x + sgn * (harness_x - shoulder_x) * f, top_y + (yb(sgn * harness_x) - top_y) * f) for f in np.linspace(0.0, 1.0, 14)]
         path = strap(S, maps, (front, back), strap_w, LEATHER)
         # brass fittings: a plate where the strap joins the band (front and back), a slide ring in the middle of the chest strap
         for (p, nrm) in (path[0], path[-1]):
@@ -263,15 +263,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--body", required=True, help="UO_Body_0x190.glb")
     ap.add_argument("--out", required=True, help="output folder (gets belt.glb)")
-    ap.add_argument("--knives", type=int, default=3, help="single knives in sheaths hanging on the high side")
-    ap.add_argument("--pouch-knives", type=int, default=4, help="knife handles sticking out of the pouch (saszetka)")
+    ap.add_argument("--knives", type=int, default=0, help="single knives in sheaths hanging on the high side")
+    ap.add_argument("--pouch-knives", type=int, default=3, help="knife handles sticking out of each pouch (saszetka)")
     ap.add_argument("--pouch", type=float, default=0.13, help="m, height of the pouch")
     ap.add_argument("--no-harness", action="store_true", help="without the chest strap")
-    ap.add_argument("--harness-x", type=float, default=-0.07, help="m, where the strap leaves the band (- = the wearer's right)")
-    ap.add_argument("--shoulder-x", type=float, default=-0.175, help="m, where it crosses the shoulder")
+    ap.add_argument("--harness-x", type=float, default=0.07, help="m, distance from the middle where the two shoulder straps leave the band")
+    ap.add_argument("--shoulder-x", type=float, default=0.12, help="m, distance from the middle where they cross the shoulders")
     ap.add_argument("--side-bulge", type=float, default=0.03, help="m, the band is this much wider at the sides (reaches under the arms)")
     ap.add_argument("--y", type=float, default=1.20, help="m, height of the middle of the band: 1.20 = under the ribs (the pelvis joint is at 0.98, the navel ~1.10, the chest joint 1.21; the lowest ribs ~1.25)")
-    ap.add_argument("--height", type=float, default=0.065, help="m, width of the band under the ribs")
+    ap.add_argument("--height", type=float, default=0.075, help="m, width of the band under the ribs")
     ap.add_argument("--tilt", type=float, default=18.0, help="deg, the band runs aslant: higher on the wearer's left (+), lower on the right; 0 = level")
     ap.add_argument("--sheath", type=float, default=0.10, help="m, length of the hanging sheaths")
     a = ap.parse_args(argv)

@@ -26,7 +26,7 @@ GAP_BY_KIND = {"shirt": 0.015, "pants": 0.015, "boots": 0.015, "gloves": 0.015, 
 PARTS = {
     "chest": ["pelvis", "spine", "chest", "neck", "clavicle", "upper_arm", "forearm"],
     "torso": ["pelvis", "spine", "chest", "neck"],
-    "waist": ["pelvis", "spine", "chest", "clavicle.R", "clavicle.L", "neck", "upper_arm.R"],
+    "waist": ["spine", "chest", "clavicle.R", "clavicle.L", "neck"],
     "shoulders": ["chest", "upper_arm", "clavicle"],
     "arms": ["upper_arm", "forearm"],
     "gloves": ["forearm", "hand", "finger"],
