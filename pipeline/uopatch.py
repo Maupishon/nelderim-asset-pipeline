@@ -336,7 +336,7 @@ class AnimIdx:
 
     def _build(self):
         out, tot = [], 0
-        for b in range(2048):
+        for b in range(4096):   # bodies 0..4095, as nelderim_core.MAX_BODY
             out.append(tot)
             tot += self.GROUP.get(self._type(b), 13) * self.DIRS
         return out
@@ -819,7 +819,7 @@ def animframe_uop_bodies(client):
     for p in glob.glob(os.path.join(client, "AnimationFrame*.uop")):
         hs |= read_uop_hashes(p)
     if hs:
-        for body in range(2048):
+        for body in range(4096):
             for g in range(100):   # every action group, not only 0-4
                 if uop_hash(f"build/animationlegacyframe/{body:06d}/{g:02d}.bin") in hs:
                     out.add(body)

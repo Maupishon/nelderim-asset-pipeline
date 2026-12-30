@@ -855,7 +855,11 @@ def gump_uop_bodies(client, gids):
 UOP_ACTION_GROUPS = 100   # AnimationFrame*.uop holds one file per body per ACTION group (0..99), not per direction
 
 
-def animframe_uop_bodies(client, lo=0, hi=2048):
+MAX_BODY = 4096          # body ids 0..4095: ServUO Body.MaxValue and the shard's ClassicUO (MAX_ANIMATIONS_DATA_INDEX_COUNT)
+STOCK_CLIENT_BODIES = 2048   # an unmodified ClassicUO draws only bodies below this
+
+
+def animframe_uop_bodies(client, lo=0, hi=MAX_BODY):
     """Bodies present in AnimationFrame*.uop (any action group 0..UOP_ACTION_GROUPS-1) within [lo,hi).
     Earlier versions probed only groups 0-4 and missed bodies whose UOP data starts later (2026-10: body 32
     passed as free, then showed a UOP dragon in game instead of the Bodyconv.def animation)."""
@@ -878,7 +882,7 @@ def animframe_uop_bodies(client, lo=0, hi=2048):
 # ===========================================================================
 
 class AnimIdx:
-    """Cumulative-offset model. Client walks bodies 0..2047 in order,
+    """Cumulative-offset model. Walks bodies 0..MAX_BODY-1 in order,
     summing each body's stride (action_count*5) by mobtype. VALID ONLY for
     the "People" group (EQUIPMENT/HUMAN types, e.g. worn-item animation
     recycling like the kostur at body 1011/anim 617).
@@ -921,7 +925,7 @@ class AnimIdx:
 
     def _build(self):
         out, tot = [], 0
-        for b in range(2048):
+        for b in range(MAX_BODY):
             out.append(tot)
             tot += self.GROUP.get(self._type(b), 13) * self.DIRS
         return out
