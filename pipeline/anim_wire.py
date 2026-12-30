@@ -16,7 +16,8 @@ WHAT IT DOES
      (body.def, Bodyconv.def, mobtypes.txt, AnimationFrame*.uop for action groups 0-99, AnimationSequence.uop),
      not used as an item
      animation (tiledata.mul animId, Equipconv.def), never 0, and with an empty anim.mul span, preferring the id band whose default type equals the slot's type
-     (MONSTER 0-199, ANIMAL 200-399, HUMAN 400+). Outside the band only ids ABOVE every
+     (MONSTER 0-199, ANIMAL 200-399, HUMAN 400+), up to 4095. Bodies 2048-4095 are drawn only by a client
+     with the raised limit (needs_big_client; a stock ClassicUO shows nothing). Outside the band only ids ABOVE every
      id already in mobtypes.txt are used, so the cumulative People-group model of
      uopatch.py (AnimIdx) cannot shift for anything already deployed.
   4. --apply: writes to --out (never to the client): Bodyconv.def and mobtypes.txt =
@@ -48,7 +49,7 @@ IDX_REC = 12
 FILES = (2, 3, 4, 5)
 TYPE_OF_GROUP = {110: "MONSTER", 65: "ANIMAL", 175: "HUMAN"}
 COL = {2: 1, 3: 2, 4: 3, 5: 4}                          # Bodyconv.def column of anim<N>
-MAX_BODY = 2048
+MAX_BODY = C.MAX_BODY
 
 
 class Problem(Exception):
@@ -246,6 +247,11 @@ def free_bodies(client, typ, taken, max_body=MAX_BODY, lo=None, hi=None, uop=Non
         yield b
 
 
+def needs_big_client(rows):
+    """bodies of the plan that an unmodified ClassicUO (limit 2048) does not draw."""
+    return [r["body"] for r in rows if r.get("body") is not None and r["body"] >= C.STOCK_CLIENT_BODIES]
+
+
 def plan(client, n, slots=None, names=None, lo=None, hi=None):
     found = scan_slots(client, n)
     refs = bodyconv_refs(C.find(client, "Bodyconv.def"))[n]
@@ -399,7 +405,7 @@ def main(argv=None):
     try:
         found, rows = plan(a.client, a.file, set(a.slots) if a.slots else None, names, lo, hi)
         res = {"file": a.file, "slots_with_data": len(found), "assigned": sum(1 for s in found if s["assigned_to"]),
-               "unassigned": rows, "applied": False}
+               "unassigned": rows, "big_client": needs_big_client(rows), "applied": False}
         print(f"[SCAN   ] anim{a.file}.mul: {len(found)} slotów z danymi, {res['assigned']} przypisanych w Bodyconv.def, "
               f"{len(rows)} do podpięcia")
         for r in rows:
@@ -408,6 +414,9 @@ def main(argv=None):
                   + (f"  ({r['name']})" if r["name"] else ""))
         if any(r["body"] is None for r in rows):
             print("[WARN   ] dla części slotów zabrakło wolnych body w zakresie - podaj --range")
+        if res["big_client"]:
+            print(f"[WARN   ] {len(res['big_client'])} body ma numer od 2048 w górę: narysuje je tylko klient z limitem 4096 "
+                  "(gałąź feat/body-4096); na zwykłym ClassicUO stwór będzie niewidoczny")
         if a.apply:
             bdir, man, ver = apply_plan(a.client, a.file, rows, a.out)
             res["applied"] = True; res["out"] = os.path.abspath(a.out)

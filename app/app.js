@@ -531,17 +531,23 @@ BUILD.client = () => {
       const j = await runTask("anim_wire", { file: fileN }, `Szukanie w anim${fileN}.mul`);
       if (j.result.error) return s4.bad(j.result.error);
       rows = j.result.unassigned || []; draw4();
-      s4.info(`anim${fileN}.mul: ${j.result.slots_with_data} animacji, ${j.result.assigned} już przypisanych, ${rows.length} do podpięcia.` + (rows.length ? " Odznacz te, których nie chcesz, nadaj nazwy i kliknij „Podepnij”." : ""));
+      s4.info(`anim${fileN}.mul: ${j.result.slots_with_data} animacji, ${j.result.assigned} już przypisanych, ${rows.length} do podpięcia.` + (rows.length ? " Odznacz te, których nie chcesz, nadaj nazwy i kliknij „Podepnij”." : "") +
+        ((j.result.big_client || []).length ? ` ${j.result.big_client.length} z nich ma body od 2048 w górę – zobaczą je tylko gracze z klientem o podniesionym limicie (4096).` : ""));
     } catch (e) {}
   };
   const wire = async () => {
     const sel = rows.filter((r) => r.on !== false && r.body !== null && !r.wired);
     if (!sel.length) return toast("Najpierw „Szukaj” i zaznacz animacje (już podpiętych nie podpina się drugi raz).", "bad");
-    if (!confirm(`Dopisać ${sel.length} wpis(ów) do Bodyconv.def i mobtypes.txt?\n\nPliki trafią do folderu wyników (anim_wire), z kopią obecnych. Do klienta (KOPII) kopiujesz je sam. Dopisywanie do Bodyconv.def nie było jeszcze sprawdzone w grze – najpierw sprawdź jedno body.`)) return;
+    if (!confirm(`Dopisać ${sel.length} wpis(ów) do Bodyconv.def i mobtypes.txt?\n\nPliki trafią do folderu wyników (anim_wire), z kopią obecnych. Do klienta (KOPII) kopiujesz je sam. Dopisywanie do Bodyconv.def nie było jeszcze sprawdzone w grze – najpierw sprawdź jedno body.\n\nNumery body są dobierane od nowa tylko dla zaznaczonych, więc mogą być niższe niż na liście.`)) return;
     const names = Object.fromEntries(sel.filter((r) => r.name).map((r) => [r.slot, r.name]));
     try {
       const j = await runTask("anim_wire", { file: fileN, slots: sel.map((r) => r.slot), names, apply: true }, "Podpinanie animacji");
-      if (j.result.applied) { s4.ok(`Zapisano w ${j.result.out}. Skopiuj Bodyconv.def i mobtypes.txt do KOPII klienta i sprawdź body w grze.`); showLog(true); }
+      if (j.result.applied) {
+        const got = Object.fromEntries((j.result.unassigned || []).map((r) => [r.slot, r.body]));   // bodies really written (picked again for the selection)
+        for (const r of sel) if (got[r.slot] != null) { r.body = got[r.slot]; r.wired = true; }
+        draw4();
+        const big = (j.result.big_client || []).length;
+        s4.ok(`Zapisano w ${j.result.out}. Skopiuj Bodyconv.def i mobtypes.txt do KOPII klienta i sprawdź body w grze.` + (big ? ` Uwaga: ${big} body ma numer od 2048 w górę – bez klienta z limitem 4096 będą niewidoczne.` : "")); showLog(true); }
       else s4.bad(j.result.error || "Nie zapisano – zobacz Szczegóły.");
     } catch (e) {}
   };

@@ -43,6 +43,25 @@ def test_anim_wire_apply_writes_and_verifies(client, tmp_path):
     assert body in A.bodyconv_refs(str(out / "Bodyconv.def"))[5][32]
 
 
+def test_anim_wire_uses_bodies_above_2047(client):
+    # the ClassicUO fork and ServUO take bodies up to 4095; with 1..2047 full the next free one is 2048
+    p = client / "mobtypes.txt"
+    p.write_text(p.read_text(encoding="latin-1") + "\n2047\tMONSTER\t0\n", encoding="latin-1")
+    g = A.free_bodies(str(client), "MONSTER", set(range(1, 200)))
+    assert next(g) == 2048
+    assert max(A.free_bodies(str(client), "HUMAN", set())) == 4095
+    _, rows = A.plan(str(client), 5, slots={32}, lo=2048)
+    assert rows[0]["body"] == 2048 and A.needs_big_client(rows) == [2048]
+
+
+def test_people_offsets_above_2047(client):
+    import uopatch
+    for cls in (C.AnimIdx, uopatch.AnimIdx):
+        a = cls(str(client / "anim.idx"), {})
+        assert a.span(2047) == ((2047 - 400) * 175 + 35000, 175)
+        assert a.span(4095) == ((4095 - 400) * 175 + 35000, 175)
+
+
 def test_vd_inject_round_trip(client, tmp_path):
     # monster .vd (fileType 6 + 110 records) taken from anim5 slot 32
     idx = (client / "anim5.idx").read_bytes(); mul = (client / "anim5.mul").read_bytes()
